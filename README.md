@@ -25,7 +25,7 @@ This project is inspired by the research by Jan Van Haaren et al., *"Analyzing V
 
 ## Dataset
 
-This project uses structured rally possession data based on the open-source **VREN (Volleyball Rally Dataset with Expression Notation Language)** [Xia et al., arXiv:2209.13846], which documents indoor volleyball matches from NCAA Division I and international games.
+This project uses a **synthetically generated benchmark dataset** (`data/vren_dataset.csv`, 1,632 possessions across 15 sequential match IDs `M01`–`M15`) structured after the open-source **VREN (Volleyball Rally Dataset with Expression Notation Language)** schema [Xia et al., arXiv:2209.13846]. Because `match_id` is assigned sequentially (`rally_id mod 15`) rather than drawn from real match logs, `GroupKFold` behaves similarly to a stratified 5-fold split. Attacks occur across `Zone_2`, `Zone_3`, `Zone_4`, and `Zone_6`.
 
 ### Feature Summary
 
@@ -82,7 +82,7 @@ To capture domain knowledge from volleyball gameplay, several engineered feature
 
 ## Machine Learning Models & Optimization Pipeline
 
-We implemented a systematic textbook machine learning progression to maximize predictive accuracy:
+We implemented a systematic machine learning progression to compare model families, interaction features, ensembles, and threshold calibration:
 
 1. **Baseline Suite**:
    - **Logistic Regression**: Linear benchmark and odds ratio estimation ($e^\beta$).
@@ -104,49 +104,56 @@ We implemented a systematic textbook machine learning progression to maximize pr
    - Optimizes the classification cutoff probability using Youden's J statistic ($J = \text{Sensitivity} + \text{Specificity} - 1$) on the ROC curve instead of assuming an arbitrary 0.50 threshold.
 
 ### Cross-Validation Strategy
-In sports analytics, standard random row splitting causes severe data leakage because rallies within the same match share identical player matchups and game context. We used **5-Fold GroupKFold cross-validation grouped by `match_id`**, ensuring that evaluation rallies belong to matches the model has never trained on.
+To evaluate models without splitting identical sequential groups, we used **5-Fold `GroupKFold` cross-validation grouped by `match_id`** (note: because `match_id` in the synthetic benchmark is assigned round-robin mod 15, this operates similarly to a stratified 5-fold split rather than testing true cross-match generalization).
 
 ---
 
-## Experimental Results & Accuracy Progression
+## Experimental Results & Model Comparison
 
-Verified results across 5-fold match-grouped cross-validation (`GroupKFold` on `match_id`, 1,632 possessions across 15 matches):
+Verified 5-fold `GroupKFold` results on `data/vren_dataset.csv` (*N* = 1,632 possessions, 45.9% kills / 54.1% defended; reproducing Table II of the final report via `notebooks/02_baseline_models.ipynb`):
 
-| Stage / Model Architecture | Technique Applied | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
+| Stage / Model Architecture | Configuration | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
 |---|---|---|---|---|---|---|
-| **Logistic Regression** (Baseline) | Standard $L_2$ Regularization | 72.1% ± 2.0% | 71.4% | 65.4% | 68.3% | **0.786** |
-| **Decision Tree** (max_depth=4) | CART Algorithm | 70.6% ± 2.0% | 71.8% | 60.1% | 65.1% | 0.764 |
-| **Random Forest** (Baseline) | 100 Trees Bagging | 71.9% ± 3.0% | 72.6% | 62.6% | 67.1% | 0.780 |
-| **Gradient Boosting / XGBoost** | Default Boosting | 71.3% ± 2.0% | 73.4% | 58.8% | 65.2% | 0.770 |
-| **+ Step 3: Logistic Reg + Interactions** | Tactical Cross-Products | **72.5% ± 2.0%** | 71.6% | **66.3%** | **68.8%** | 0.783 |
-| **+ Step 3: Random Forest + Interactions** | Tactical Cross-Products | 72.1% ± 3.0% | 72.4% | 63.5% | 67.6% | 0.781 |
-| **+ Step 2: Tuned Random Forest** | Depth & Min-Leaf Constraints | 72.1% ± 2.0% | 73.4% | 61.6% | 66.9% | 0.778 |
-| **+ Step 1: Soft-Voting Ensemble** | Weighted Probability Blend | 71.6% ± 3.0% | 74.4% | 58.2% | 65.2% | 0.779 |
-| **+ Step 1: Stacking Classifier** | Meta-Learner Stacking | 72.1% ± 3.0% | **74.6%** | 59.5% | 66.1% | 0.782 |
-| **+ Step 5: Calibrated Stacking** | **Youden J Cutoff ($\tau = 0.448$)** | **72.5%** | 71.8% | 66.0% | **68.8%** | 0.778 |
+| **Majority-Class Baseline** | Always predict `0` (No Kill) | 0.541 ± 0.020 | 0.000 | 0.000 | 0.000 | 0.500 |
+| **Logistic Regression** (Base) | 31 features, $C=1.0$ | 0.721 ± 0.023 | 0.714 | 0.654 | 0.683 | **0.786** |
+| **Decision Tree** (Base) | CART, `max_depth=4` | 0.706 ± 0.019 | 0.718 | 0.601 | 0.651 | 0.764 |
+| **Random Forest** (Base) | 100 trees, `max_depth=6` | 0.719 ± 0.025 | 0.726 | 0.626 | 0.671 | 0.780 |
+| **XGBoost** (Base) | 100 trees, $\eta=0.08$ | 0.713 ± 0.020 | 0.734 | 0.588 | 0.652 | 0.770 |
+| **+ Interactions: Logistic Reg.** | 37 features (Step 3) | **0.725 ± 0.019** | 0.716 | **0.663** | **0.688** | 0.783 |
+| **+ Interactions: Decision Tree** | 37 features (Step 3) | 0.710 ± 0.021 | 0.713 | 0.619 | 0.661 | 0.772 |
+| **+ Interactions: Random Forest** | 37 features (Step 3) | 0.721 ± 0.026 | 0.724 | 0.635 | 0.676 | 0.781 |
+| **+ Interactions: XGBoost** | 37 features (Step 3) | 0.706 ± 0.022 | 0.723 | 0.584 | 0.645 | 0.771 |
+| **+ Tuned Logistic Regression** | $C=0.5$, 37 features | 0.721 ± 0.018 | 0.713 | 0.656 | 0.683 | 0.784 |
+| **+ Tuned Decision Tree** | `max_depth=5`, `min_leaf=12` | 0.698 ± 0.016 | 0.684 | 0.637 | 0.658 | 0.767 |
+| **+ Tuned Random Forest** | 250 trees, `max_depth=8` | 0.721 ± 0.022 | 0.734 | 0.616 | 0.669 | 0.778 |
+| **+ Tuned XGBoost** | `max_depth=5`, $\alpha=0.1, \lambda=1.5$ | 0.696 ± 0.029 | 0.704 | 0.587 | 0.639 | 0.763 |
+| **Soft-Voting Ensemble** | 0.45 XGB / 0.40 RF / 0.15 LR | 0.716 ± 0.028 | 0.744 | 0.582 | 0.652 | 0.779 |
+| **Stacking Classifier** | LR Meta-Learner ($\tau=0.50$) | 0.721 ± 0.027 | **0.746** | 0.595 | 0.661 | 0.782 |
+| **Calibrated Stacking** | Youden Cutoff ($\tau=0.448, J=0.440$) | **0.725 ± 0.019** | 0.718 | 0.660 | **0.688** | 0.778 |
 
-**Key Analytical Finding**: On `data/vren_dataset.csv` (45.9% kills, 54.1% defended), linear Logistic Regression with domain interaction terms (`72.5%` accuracy, `0.688` F1, `0.786` baseline AUC) and the Youden-calibrated Stacking Classifier (`72.5%` accuracy, `0.688` F1, `J = 0.440`) perform right at the dataset's stochastic Bayes ceiling, outperforming uncalibrated complex trees (`Tuned XGBoost` `69.6%`) that overfit to match noise.
+**Expected Results & Analytical Takeaway**: All models substantially outperform the `54.1%` majority-class baseline. Logistic Regression with domain interaction terms (`72.5%` accuracy, `0.688` F1, `0.783` AUC) and Youden-calibrated Stacking (`72.5%` accuracy, `0.688` F1) achieve the strongest observed performance on this dataset; no model significantly outperforms linear Logistic Regression within fold variance (`±1.8%–2.9%`), and deeper hyperparameter tuning slightly degraded XGBoost (`71.3% → 69.6%`) due to overfitting noise in small sample folds.
 
 ---
 
 ## Extracted Strategy Rules (Phase 3)
 
-By traversing the fitted CART Decision Tree (`Tuned Decision Tree`) with minimum support ($\ge 3\%$) and precision ($\ge 60\%$) constraints in `src/rule_extraction.py`, along with empirical validation on `vren_dataset.csv`, the pipeline extracts interpretable tactical rules:
+Traversing the fitted `Tuned Decision Tree` on the full dataset (in-sample, not validated on a held-out split) with support $\ge 3\%$ and precision $\ge 60\%$ in `src/rule_extraction.py` produces:
 
 - **Tree Rule 1 (In-System Fast Tempo vs. Reduced Block)**:  
-  `IF (interact_pass_blockers > 1.14 AND tempo_blocker_edge > 0.97 AND attack_type_Off_Speed <= 0.50 AND round <= 1.03)`  
-  $\rightarrow$ **Predicted Kill Rate: 95.0%** *(Support: 10.5% of rallies; empirical `STRAT-01` `pass_rating == 3 & Quick/Slide & blockers <= 1`: **93.0%**, 13.2% support)*  
+  Standardized: `interact_pass_blockers > 1.14 AND tempo_blocker_edge > 0.97 AND attack_type_Off_Speed <= 0.50 AND round <= 1.03`  
+  Raw equivalent: `pass_rating × (3 - num_blockers) > 5.0 AND tempo_blocker_edge == 1 AND attack_type != Off_Speed AND round <= 2`  
+  $\rightarrow$ **In-Sample Kill Rate: 95.0%** *(Support: 10.5% of rallies; empirical `STRAT-01` `pass_rating == 3 & Quick/Slide & blockers <= 1`: **93.0%**, 13.2% support)*  
   *Tactical takeaway*: Fast tempo on in-system passes isolates the middle blocker and produces the highest-percentage scoring look.
 
-- **Empirical Rule 2 (Tooling Against Triple Blocks)**:  
+- **Empirical Rule 2 (Tooling Against Triple Blocks — Descriptive In-Contact Pattern)**:  
   `IF (Opposing Blockers == 3 AND Attack Type == Tool_Block)`  
   $\rightarrow$ **Kill Rate: 29.8%** *(vs. **10.5%** for `Hard_Spike` against 3 blockers; **38.0%** vs. **32.6%** against $\ge 2$ blockers)*  
-  *Tactical takeaway*: Against a formed multi-person block, deliberately tooling off hands nearly triples scoring efficiency compared to swinging hard into a triple block.
+  *Note*: Because `Tool_Block` and `block_touch` reflect in-contact outcomes, this rule is descriptive rather than strictly pre-attack prescriptive.
 
 - **Empirical Rule 3 (High-Risk Out-of-System Breakdown)**:  
   `IF (Pass Rating == 1 AND Set Type == High_Ball AND Blockers == 3)`  
   $\rightarrow$ **Kill Rate: 10.0%** *(Support: 4.9% of rallies)*  
-  *Tactical takeaway*: Out-of-system high outside balls give defense time to form a triple block; hitters should prioritize tips (`22.9%` against 3 blockers) or defensive resets.
+  *Tactical takeaway*: Out-of-system high outside balls allow defense to form a triple block; hitters score higher via tips (`22.9%` against 3 blockers) or defensive resets.
 
 ---
 
@@ -196,11 +203,14 @@ pip install -r requirements.txt
 ```
 
 ### 3. Run Jupyter Notebooks
+Tested with Python 3.15.2 (pinned dependencies in `requirements.txt`). Notebook `02_baseline_models.ipynb` reproduces the full model comparison table in ~20–30 seconds:
 ```bash
 jupyter notebook notebooks/01_exploratory_data_analysis.ipynb
+jupyter notebook notebooks/02_baseline_models.ipynb
 ```
 
-### 4. Run the Streamlit Interactive App
+### 4. Run the Streamlit Interactive Tactical Simulator
+The Streamlit application is an illustrative tactical simulator based on patterns observed in the verified dataset and model analysis. It is not intended to represent a separately deployed production model.
 ```bash
 streamlit run app.py
 ```

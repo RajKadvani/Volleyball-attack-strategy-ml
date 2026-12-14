@@ -130,7 +130,8 @@ def estimate_attack_probability(p_rating, s_type, a_type, n_block, b_touch, r_ro
 win_prob = estimate_attack_probability(pass_rating, set_type, attack_type, num_blockers, block_touch, rally_round)
 
 with col_output:
-    st.subheader("🎯 Machine Learning Prediction & Tactics")
+    st.subheader("🎯 Tactical Estimate Based on Verified Dataset Patterns")
+    st.caption("Illustrative tactical simulator using manual logit weights aligned with observed dataset patterns (not a saved production model artifact).")
     
     # Probability metric
     prob_pct = win_prob * 100
@@ -169,26 +170,27 @@ with col_output:
         st.write(ins)
         
     st.markdown("---")
-    st.markdown("### 📊 Model Performance Progression (5-Fold Match-Grouped CV)")
+    st.markdown("### 📊 Verified Model Performance Comparison (5-Fold GroupKFold CV)")
     
     perf_data = {
         "Model / Enhancement": [
-            "Logistic Regression (Baseline)",
+            "Majority-Class Baseline (Always 0)",
+            "Logistic Regression (Base, 31 feat.)",
             "Decision Tree (CART, depth=4)",
             "Random Forest (100 Trees)",
             "XGBoost (Default)",
-            "+ Step 3: Logistic Reg + Interactions",
-            "+ Step 3: Random Forest + Interactions",
-            "+ Step 2: Tuned Random Forest",
-            "+ Step 1: Soft-Voting Ensemble",
-            "+ Step 1: Stacking Classifier",
-            "+ Step 5: Calibrated Stacking (Optimal)"
+            "+ Interactions: Logistic Reg. (37 feat.)",
+            "+ Tuned Random Forest",
+            "+ Tuned XGBoost",
+            "+ Soft-Voting Ensemble",
+            "+ Stacking Classifier (τ=0.50)",
+            "+ Calibrated Stacking (τ=0.448)"
         ],
-        "Accuracy": ["72.1%", "70.6%", "71.9%", "71.3%", "72.5%", "72.1%", "72.1%", "71.6%", "72.1%", "72.5%"],
-        "Precision": ["71.4%", "71.8%", "72.6%", "73.4%", "71.6%", "72.4%", "73.4%", "74.4%", "74.6%", "71.8%"],
-        "Recall": ["65.4%", "60.1%", "62.6%", "58.8%", "66.3%", "63.5%", "61.6%", "58.2%", "59.5%", "66.0%"],
-        "F1-Score": ["68.3%", "65.1%", "67.1%", "65.2%", "68.8%", "67.6%", "66.9%", "65.2%", "66.1%", "68.8%"],
-        "ROC-AUC": ["0.786", "0.764", "0.780", "0.770", "0.783", "0.781", "0.778", "0.779", "0.782", "0.778"]
+        "Accuracy": ["54.1%", "72.1%", "70.6%", "71.9%", "71.3%", "72.5%", "72.1%", "69.6%", "71.6%", "72.1%", "72.5%"],
+        "Precision": ["0.0%", "71.4%", "71.8%", "72.6%", "73.4%", "71.6%", "73.4%", "70.4%", "74.4%", "74.6%", "71.8%"],
+        "Recall": ["0.0%", "65.4%", "60.1%", "62.6%", "58.8%", "66.3%", "61.6%", "58.7%", "58.2%", "59.5%", "66.0%"],
+        "F1-Score": ["0.0%", "68.3%", "65.1%", "67.1%", "65.2%", "68.8%", "66.9%", "63.9%", "65.2%", "66.1%", "68.8%"],
+        "ROC-AUC": ["0.500", "0.786", "0.764", "0.780", "0.770", "0.783", "0.778", "0.763", "0.779", "0.782", "0.778"]
     }
     st.dataframe(perf_data, width="stretch")
 
