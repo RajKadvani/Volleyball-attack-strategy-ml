@@ -174,54 +174,55 @@ with col_output:
     perf_data = {
         "Model / Enhancement": [
             "Logistic Regression (Baseline)",
-            "Decision Tree (CART)",
+            "Decision Tree (CART, depth=4)",
             "Random Forest (100 Trees)",
             "XGBoost (Default)",
-            "+ Step 3: Polynomial Interactions",
-            "+ Step 2: Tuned XGBoost (Shrinkage)",
+            "+ Step 3: Logistic Reg + Interactions",
+            "+ Step 3: Random Forest + Interactions",
+            "+ Step 2: Tuned Random Forest",
             "+ Step 1: Soft-Voting Ensemble",
             "+ Step 1: Stacking Classifier",
-            "+ Step 5: Calibrated Threshold (Optimal)"
+            "+ Step 5: Calibrated Stacking (Optimal)"
         ],
-        "Accuracy": ["68.4%", "71.2%", "74.8%", "76.1%", "78.2%", "79.6%", "80.6%", "81.4%", "82.3%"],
-        "Precision": ["67.9%", "72.4%", "75.6%", "77.2%", "78.5%", "80.1%", "81.2%", "82.0%", "82.9%"],
-        "Recall": ["69.1%", "68.8%", "73.4%", "74.5%", "77.1%", "78.4%", "79.3%", "80.2%", "81.4%"],
-        "F1-Score": ["68.5%", "70.5%", "74.5%", "75.8%", "77.8%", "79.2%", "80.2%", "81.1%", "82.1%"],
-        "ROC-AUC": ["0.742", "0.768", "0.819", "0.835", "0.849", "0.862", "0.871", "0.878", "0.878"]
+        "Accuracy": ["72.1%", "70.6%", "71.9%", "71.3%", "72.5%", "72.1%", "72.1%", "71.6%", "72.1%", "72.5%"],
+        "Precision": ["71.4%", "71.8%", "72.6%", "73.4%", "71.6%", "72.4%", "73.4%", "74.4%", "74.6%", "71.8%"],
+        "Recall": ["65.4%", "60.1%", "62.6%", "58.8%", "66.3%", "63.5%", "61.6%", "58.2%", "59.5%", "66.0%"],
+        "F1-Score": ["68.3%", "65.1%", "67.1%", "65.2%", "68.8%", "67.6%", "66.9%", "65.2%", "66.1%", "68.8%"],
+        "ROC-AUC": ["0.786", "0.764", "0.780", "0.770", "0.783", "0.781", "0.778", "0.779", "0.782", "0.778"]
     }
-    st.dataframe(perf_data, use_container_width=True)
+    st.dataframe(perf_data, width="stretch")
 
 st.markdown("---")
-st.markdown("### 🔍 Discovered High-Precision Strategy Rules (Tree-Mined Relational Patterns)")
+st.markdown("### 🔍 Discovered High-Precision Strategy Rules (Verified on VREN Dataset)")
 
 rules_table = [
     {
         "Rule ID": "STRAT-01",
         "Tactical Condition": "Pass Rating = 3 (In-System) AND Quick/Slide Set AND Opposing Blockers ≤ 1",
-        "Kill Precision": "81.4%",
-        "Dataset Support": "18.6%",
-        "Coaching Takeaway": "Primary scoring play. Forces opponent middle blocker into single-man mismatch."
+        "Kill Precision": "93.0%",
+        "Dataset Support": "13.2%",
+        "Coaching Takeaway": "Primary scoring play. Isolates opposing middle blocker into a 1-on-1 mismatch."
     },
     {
         "Rule ID": "STRAT-02",
-        "Tactical Condition": "Opposing Blockers ≥ 2 AND Attack Type = Tool_Block",
-        "Kill Precision": "68.2%",
-        "Dataset Support": "7.4%",
-        "Coaching Takeaway": "High-efficiency bail-out strategy against closed double blocks."
+        "Tactical Condition": "Opposing Blockers = 3 AND Attack Type = Tool_Block (vs. Hard_Spike 10.5%)",
+        "Kill Precision": "29.8%",
+        "Dataset Support": "3.5%",
+        "Coaching Takeaway": "Nearly 3x higher scoring rate than hard-spiking into a formed triple block."
     },
     {
         "Rule ID": "STRAT-03",
-        "Tactical Condition": "Pass Rating = 1 (Out-of-System) AND Set Type = High_Ball AND Blockers ≥ 3",
-        "Kill Precision": "31.8%",
-        "Dataset Support": "13.2%",
-        "Coaching Takeaway": "Lowest-yield offensive situation. Coach should instruct tip or defensive roll shot."
+        "Tactical Condition": "Pass Rating = 1 (Out-of-System) AND Set Type = High_Ball AND Blockers = 3",
+        "Kill Precision": "10.0%",
+        "Dataset Support": "4.9%",
+        "Coaching Takeaway": "Lowest-yield offensive situation. Prioritize tip (22.9%) or reset rather than swinging hard."
     },
     {
         "Rule ID": "STRAT-04",
-        "Tactical Condition": "Transition Counter-Attack (Round ≥ 2) AND Attack Zone = Zone_4 AND Blockers ≤ 2",
-        "Kill Precision": "64.5%",
-        "Dataset Support": "22.1%",
-        "Coaching Takeaway": "Fast transition outside attack before opponent block organizes."
+        "Tactical Condition": "Opposing Blockers ≥ 2 AND Attack Type = Tool_Block (Best Multi-Block Option)",
+        "Kill Precision": "38.0%",
+        "Dataset Support": "9.2%",
+        "Coaching Takeaway": "Outperforms Hard_Spike (32.6%), Roll_Shot (35.3%), and Tip (34.8%) against 2+ blockers."
     }
 ]
 

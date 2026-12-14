@@ -130,7 +130,7 @@ def prepare_model_data(df, target_col="attack_success", group_col="match_id", in
     drop_cols = [target_col, "rally_id", group_col, "team"]
     candidate_cols = [c for c in df_feat.columns if c not in drop_cols]
     
-    cat_cols = [c for c in candidate_cols if df_feat[c].dtype == "object"]
+    cat_cols = [c for c in candidate_cols if not pd.api.types.is_numeric_dtype(df_feat[c])]
     num_cols = [c for c in candidate_cols if c not in cat_cols]
     
     # Transformer pipeline

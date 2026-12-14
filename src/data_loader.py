@@ -38,7 +38,7 @@ def load_rally_data(file_path: Optional[str] = None):
     if not os.path.exists(file_path):
         raise FileNotFoundError(
             f"Dataset not found at '{file_path}'. "
-            "Please run 'python scripts/generate_sample_data.py' or 'python scripts/download_vren.py'."
+            "Please verify that 'data/vren_dataset.csv' is present."
         )
 
     if not HAS_PANDAS:
@@ -65,8 +65,8 @@ def load_rally_data(file_path: Optional[str] = None):
     if found_target and found_target != "attack_success":
         df["attack_success"] = df[found_target].astype(int)
         
-    # Clean string columns
-    str_cols = df.select_dtypes(include=["object"]).columns
+    # Clean string columns (compatible with pandas 2.x object and pandas 3.x StringDtype)
+    str_cols = [c for c in df.columns if pd.api.types.is_string_dtype(df[c]) or df[c].dtype == "object"]
     for c in str_cols:
         df[c] = df[c].astype(str).str.strip()
         

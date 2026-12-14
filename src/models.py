@@ -99,7 +99,6 @@ def get_tuned_models(random_state: int = 42) -> Dict[str, Any]:
     tuned = {
         "Tuned Logistic Regression": LogisticRegression(
             C=0.5,
-            penalty="l2",
             solver="lbfgs",
             max_iter=1000,
             class_weight="balanced",

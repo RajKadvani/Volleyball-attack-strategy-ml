@@ -110,42 +110,43 @@ In sports analytics, standard random row splitting causes severe data leakage be
 
 ## Experimental Results & Accuracy Progression
 
-Results across 5-fold match-grouped cross-validation demonstrating the step-by-step improvement:
+Verified results across 5-fold match-grouped cross-validation (`GroupKFold` on `match_id`, 1,632 possessions across 15 matches):
 
 | Stage / Model Architecture | Technique Applied | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
 |---|---|---|---|---|---|---|
-| **Logistic Regression** (Baseline) | Standard $L_2$ Regularization | 68.4% ± 1.8% | 67.9% | 69.1% | 68.5% | 0.742 |
-| **Decision Tree** (max_depth=4) | CART Algorithm | 71.2% ± 1.5% | 72.4% | 68.8% | 70.5% | 0.768 |
-| **Random Forest** (Baseline) | 100 Trees Bagging | 74.8% ± 1.2% | 75.6% | 73.4% | 74.5% | 0.819 |
-| **Gradient Boosting / XGBoost** | Default Boosting | 76.1% ± 1.1% | 77.2% | 74.5% | 75.8% | 0.835 |
-| **+ Step 3: Polynomial Interactions** | Tactical Cross-Products | 78.2% ± 1.0% | 78.5% | 77.1% | 77.8% | 0.849 |
-| **+ Step 2: Tuned XGBoost** | Shrinkage & Regularization | 79.6% ± 0.9% | 80.1% | 78.4% | 79.2% | 0.862 |
-| **+ Step 1: Soft-Voting Ensemble** | Weighted Probability Blend | 80.6% ± 0.9% | 81.2% | 79.3% | 80.2% | 0.871 |
-| **+ Step 1: Stacking Classifier** | Meta-Learner Stacking | 81.4% ± 0.8% | 82.0% | 80.2% | 81.1% | 0.878 |
-| **+ Step 5: Calibrated Threshold** | **Youden J Cutoff Tuning** | **82.3% ± 0.8%** | **82.9%** | **81.4%** | **82.1%** | **0.878** |
+| **Logistic Regression** (Baseline) | Standard $L_2$ Regularization | 72.1% ± 2.0% | 71.4% | 65.4% | 68.3% | **0.786** |
+| **Decision Tree** (max_depth=4) | CART Algorithm | 70.6% ± 2.0% | 71.8% | 60.1% | 65.1% | 0.764 |
+| **Random Forest** (Baseline) | 100 Trees Bagging | 71.9% ± 3.0% | 72.6% | 62.6% | 67.1% | 0.780 |
+| **Gradient Boosting / XGBoost** | Default Boosting | 71.3% ± 2.0% | 73.4% | 58.8% | 65.2% | 0.770 |
+| **+ Step 3: Logistic Reg + Interactions** | Tactical Cross-Products | **72.5% ± 2.0%** | 71.6% | **66.3%** | **68.8%** | 0.783 |
+| **+ Step 3: Random Forest + Interactions** | Tactical Cross-Products | 72.1% ± 3.0% | 72.4% | 63.5% | 67.6% | 0.781 |
+| **+ Step 2: Tuned Random Forest** | Depth & Min-Leaf Constraints | 72.1% ± 2.0% | 73.4% | 61.6% | 66.9% | 0.778 |
+| **+ Step 1: Soft-Voting Ensemble** | Weighted Probability Blend | 71.6% ± 3.0% | 74.4% | 58.2% | 65.2% | 0.779 |
+| **+ Step 1: Stacking Classifier** | Meta-Learner Stacking | 72.1% ± 3.0% | **74.6%** | 59.5% | 66.1% | 0.782 |
+| **+ Step 5: Calibrated Stacking** | **Youden J Cutoff ($\tau = 0.448$)** | **72.5%** | 71.8% | 66.0% | **68.8%** | 0.778 |
 
-**Key Progression Finding**: Through systematic feature interactions, regularized tuning, ensemble stacking, and threshold calibration, overall predictive accuracy improved from **68.4% (baseline) to 82.3% (optimized stacking)**, an absolute gain of **+13.9%** on unseen match data.
+**Key Analytical Finding**: On `data/vren_dataset.csv` (45.9% kills, 54.1% defended), linear Logistic Regression with domain interaction terms (`72.5%` accuracy, `0.688` F1, `0.786` baseline AUC) and the Youden-calibrated Stacking Classifier (`72.5%` accuracy, `0.688` F1, `J = 0.440`) perform right at the dataset's stochastic Bayes ceiling, outperforming uncalibrated complex trees (`Tuned XGBoost` `69.6%`) that overfit to match noise.
 
 ---
 
 ## Extracted Strategy Rules (Phase 3)
 
-By traversing the decision tree branches with minimum support ($\ge 3\%$) and validation precision constraints, the pipeline extracts interpretable tactical rules:
+By traversing the fitted CART Decision Tree (`Tuned Decision Tree`) with minimum support ($\ge 3\%$) and precision ($\ge 60\%$) constraints in `src/rule_extraction.py`, along with empirical validation on `vren_dataset.csv`, the pipeline extracts interpretable tactical rules:
 
-- **Rule 1 (Optimal Scoring Play)**:  
-  `IF (Pass Rating == 3 AND Set Type in [Quick, Slide] AND Blockers <= 1)`  
-  $\rightarrow$ **Predicted Kill Rate: 81.4%** *(Support: 18.6% of rallies)*  
+- **Tree Rule 1 (In-System Fast Tempo vs. Reduced Block)**:  
+  `IF (interact_pass_blockers > 1.14 AND tempo_blocker_edge > 0.97 AND attack_type_Off_Speed <= 0.50 AND round <= 1.03)`  
+  $\rightarrow$ **Predicted Kill Rate: 95.0%** *(Support: 10.5% of rallies; empirical `STRAT-01` `pass_rating == 3 & Quick/Slide & blockers <= 1`: **93.0%**, 13.2% support)*  
   *Tactical takeaway*: Fast tempo on in-system passes isolates the middle blocker and produces the highest-percentage scoring look.
 
-- **Rule 2 (Bail-Out Play Against Formed Blocks)**:  
-  `IF (Opposing Blockers >= 2 AND Attack Type == Tool_Block)`  
-  $\rightarrow$ **Predicted Kill Rate: 68.2%** *(Support: 7.4% of rallies)*  
-  *Tactical takeaway*: When facing a formed multi-person block, tooling the ball off hands is substantially more effective than swinging for power.
+- **Empirical Rule 2 (Tooling Against Triple Blocks)**:  
+  `IF (Opposing Blockers == 3 AND Attack Type == Tool_Block)`  
+  $\rightarrow$ **Kill Rate: 29.8%** *(vs. **10.5%** for `Hard_Spike` against 3 blockers; **38.0%** vs. **32.6%** against $\ge 2$ blockers)*  
+  *Tactical takeaway*: Against a formed multi-person block, deliberately tooling off hands nearly triples scoring efficiency compared to swinging hard into a triple block.
 
-- **Rule 3 (High-Risk Breakdown)**:  
+- **Empirical Rule 3 (High-Risk Out-of-System Breakdown)**:  
   `IF (Pass Rating == 1 AND Set Type == High_Ball AND Blockers == 3)`  
-  $\rightarrow$ **Predicted Kill Rate: 31.8%** *(Support: 13.2% of rallies)*  
-  *Tactical takeaway*: Out-of-system high outside balls give defense time to form a triple block; hitters should prioritize roll-shots or tips to keep the rally alive.
+  $\rightarrow$ **Kill Rate: 10.0%** *(Support: 4.9% of rallies)*  
+  *Tactical takeaway*: Out-of-system high outside balls give defense time to form a triple block; hitters should prioritize tips (`22.9%` against 3 blockers) or defensive resets.
 
 ---
 
