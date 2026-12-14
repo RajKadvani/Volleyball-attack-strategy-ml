@@ -5,7 +5,7 @@ This directory contains the benchmark dataset and schema documentation used for 
 ## Dataset Provenance & Overview
 
 - **File**: `data/vren_dataset.csv` (**1,632 offensive possessions**, 13 columns)
-- **Provenance**: **Synthetically generated benchmark dataset** structured after the **VREN (Volleyball Rally Dataset with Expression Notation Language)** schema [Xia et al., *arXiv:2209.13846*, 2022], created for reproducible offline experimentation when raw upstream VREN files are unavailable.
+- **Provenance**: This file contains **1,632 synthetically generated volleyball possessions** designed to follow the structure and feature vocabulary of the **VREN (Volleyball Rally Dataset with Expression Notation Language)** schema [Xia et al., *arXiv:2209.13846*, 2022]. It is **not** the original raw VREN match dataset, and the data generation script is not included in this static benchmark release.
 - **Match Grouping Caveat**: `match_id` (`M01`–`M15`, 108–109 rows per match) is assigned sequentially (`rally index mod 15`) rather than drawn from distinct real match logs. Consequently, `GroupKFold` on `match_id` behaves similarly to a stratified 5-fold split rather than testing true cross-match generalization.
 - **Court Zone Coverage**: Attacks in this dataset occur in `Zone_2`, `Zone_3`, `Zone_4`, and `Zone_6` (back-row pipe). `Zone_1` and `Zone_5` do not appear in the generated records.
 

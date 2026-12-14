@@ -16,10 +16,10 @@ While coaches traditionally spend hours reviewing match video to spot tendencies
 
 The goal of this project is to apply machine learning to structured volleyball rally data in order to:
 1. Predict whether an attack sequence will result in a point (attack success / kill).
-2. Compare linear baselines against non-linear tree ensembles using match-level cross-validation to prevent data leakage.
-3. Extract interpretable, high-precision strategy rules from decision trees that coaches and players can use for tactical match preparation.
+2. Compare linear baselines against non-linear tree ensembles using 5-fold `GroupKFold` cross-validation.
+3. Extract interpretable, high-precision strategy rules from decision trees to verify recovery of structured tactical patterns.
 
-This project is inspired by the research by Jan Van Haaren et al., *"Analyzing Volleyball Match Data from the 2014 World Championships Using Machine Learning Techniques"* (ACM SIGKDD 2016), adapted to open structured rally data from the VREN dataset.
+This project is inspired by the research by Jan Van Haaren et al., *"Analyzing Volleyball Match Data from the 2014 World Championships Using Machine Learning Techniques"* (ACM SIGKDD 2016), adapted to a synthetic benchmark dataset structured according to the VREN schema.
 
 ---
 
@@ -31,7 +31,7 @@ This project uses a **synthetically generated benchmark dataset** (`data/vren_da
 
 | Feature Name | Type | Description |
 |---|---|---|
-| `match_id` | Categorical | Unique match identifier (used for GroupKFold cross-validation) |
+| `match_id` | Categorical | Sequential match identifier (`rally_id mod 15`, used for GroupKFold) |
 | `rally_id` | Integer | Rally index within each match |
 | `round` | Integer | Possession round within rally (1 = serve receive attack, 2+ = transition) |
 | `team` | Categorical | Attacking team identifier (`Team_A`, `Team_B`) |
@@ -40,7 +40,7 @@ This project uses a **synthetically generated benchmark dataset** (`data/vren_da
 | `set_type` | Categorical | Set trajectory and tempo (`Quick`, `Outside`, `Slide`, `Pipe`, `High_Ball`, `Opposite`) |
 | `set_zone` | Categorical | Net zone where set was placed (`Zone_2`, `Zone_3`, `Zone_4`) |
 | `attack_type` | Categorical | Hitter stroke technique (`Hard_Spike`, `Tip`, `Roll_Shot`, `Tool_Block`, `Off_Speed`) |
-| `attack_zone` | Categorical | Court zone of the attack (`Zone_1` to `Zone_6`) |
+| `attack_zone` | Categorical | Court zone of the attack (`Zone_2`, `Zone_3`, `Zone_4`, and `Zone_6` in the current benchmark file) |
 | `num_blockers` | Integer | Number of opposing blockers at the net (`0`, `1`, `2`, `3`) |
 | `block_touch` | Binary | Whether the defensive block touched the ball (`0 = No`, `1 = Yes`) |
 | **`attack_success`** | **Binary (Target)** | **Possession outcome (`1 = Point Won / Kill`, `0 = Defended / Point Lost`)** |
@@ -53,9 +53,9 @@ This project uses a **synthetically generated benchmark dataset** (`data/vren_da
 
 ```mermaid
 flowchart TD
-    A["Raw Volleyball Rally Data (VREN / NCAA Games)"] --> B["Data Loader & Leakage Audit (src/data_loader.py)"]
+    A["Synthetic VREN-Schema Benchmark Dataset"] --> B["Data Loader & Leakage Audit (src/data_loader.py)"]
     B --> C["Feature Engineering (src/features.py)"]
-    C --> D["Match-Level GroupKFold Split (src/models.py)"]
+    C --> D["Sequential GroupKFold Split (src/models.py)"]
     D --> E["Model Training & Cross-Validation"]
     E --> F1["Logistic Regression (Baseline)"]
     E --> F2["Decision Tree (Rule Extraction)"]
@@ -63,7 +63,7 @@ flowchart TD
     E --> F4["XGBoost / Gradient Boosting"]
     F1 & F2 & F3 & F4 --> G["Evaluation: Precision, Recall, F1, ROC-AUC (src/evaluate.py)"]
     F2 --> H["Strategy Rule Extraction (src/rule_extraction.py)"]
-    H --> I["Tactical Coaching Insights & Streamlit App (app.py)"]
+    H --> I["Tactical Insights & Streamlit Simulator (app.py)"]
 ```
 
 ---
@@ -129,7 +129,7 @@ Verified 5-fold `GroupKFold` results on `data/vren_dataset.csv` (*N* = 1,632 pos
 | **+ Tuned XGBoost** | `max_depth=5`, $\alpha=0.1, \lambda=1.5$ | 0.696 ± 0.029 | 0.704 | 0.587 | 0.639 | 0.763 |
 | **Soft-Voting Ensemble** | 0.45 XGB / 0.40 RF / 0.15 LR | 0.716 ± 0.028 | 0.744 | 0.582 | 0.652 | 0.779 |
 | **Stacking Classifier** | LR Meta-Learner ($\tau=0.50$) | 0.721 ± 0.027 | **0.746** | 0.595 | 0.661 | 0.782 |
-| **Calibrated Stacking** | Youden Cutoff ($\tau=0.448, J=0.440$) | **0.725 ± 0.019** | 0.718 | 0.660 | **0.688** | 0.778 |
+| **Calibrated Stacking** | Youden Cutoff ($\tau=0.448, J=0.440$, pooled OOF) | **0.725** | 0.718 | 0.660 | **0.688** | 0.778 |
 
 **Expected Results & Analytical Takeaway**: All models substantially outperform the `54.1%` majority-class baseline. Logistic Regression with domain interaction terms (`72.5%` accuracy, `0.688` F1, `0.783` AUC) and Youden-calibrated Stacking (`72.5%` accuracy, `0.688` F1) achieve the strongest observed performance on this dataset; no model significantly outperforms linear Logistic Regression within fold variance (`±1.8%–2.9%`), and deeper hyperparameter tuning slightly degraded XGBoost (`71.3% → 69.6%`) due to overfitting noise in small sample folds.
 
@@ -137,7 +137,9 @@ Verified 5-fold `GroupKFold` results on `data/vren_dataset.csv` (*N* = 1,632 pos
 
 ## Extracted Strategy Rules (Phase 3)
 
-Traversing the fitted `Tuned Decision Tree` on the full dataset (in-sample, not validated on a held-out split) with support $\ge 3\%$ and precision $\ge 60\%$ in `src/rule_extraction.py` produces:
+Traversing the fitted `Tuned Decision Tree` on the full dataset (in-sample, not validated on a held-out split) with support $\ge 3\%$ and precision $\ge 60\%$ in `src/rule_extraction.py` recovers planted synthetic tactical rules:
+
+*(Note: Because `data/vren_dataset.csv` is synthetic, these extracted rules demonstrate that the pipeline can recover planted tactical structure rather than providing real-world empirical evidence about volleyball. Validating on true VREN match logs with real match boundaries is the primary future work.)*
 
 - **Tree Rule 1 (In-System Fast Tempo vs. Reduced Block)**:  
   Standardized: `interact_pass_blockers > 1.14 AND tempo_blocker_edge > 0.97 AND attack_type_Off_Speed <= 0.50 AND round <= 1.03`  
@@ -168,7 +170,7 @@ volleyball-attack-strategy/
 │
 ├── data/                          # Dataset files and schema
 │   ├── README.md                  # Data dictionary and descriptions
-│   └── vren_dataset.csv           # 1,632 rally possessions across 15 matches
+│   └── vren_dataset.csv           # 1,632 synthetic possessions across 15 sequential match IDs
 │
 ├── src/                           # Python source modules
 │   ├── __init__.py

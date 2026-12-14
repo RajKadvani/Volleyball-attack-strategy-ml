@@ -75,17 +75,17 @@ def evaluate_with_threshold(y_true: np.ndarray, y_prob: np.ndarray, threshold: f
 
 def print_evaluation_summary(results: Dict[str, Dict[str, Tuple[float, float]]]):
     """Pretty-print cross-validation summary table."""
-    print("=" * 82)
-    print(f"{'Model / Ensemble Architecture':<28} | {'Accuracy':<10} | {'Precision':<10} | {'Recall':<10} | {'F1-Score':<10} | {'ROC-AUC':<8}")
-    print("-" * 82)
+    print("=" * 94)
+    print(f"{'Model / Ensemble Architecture':<28} | {'Accuracy':<12} | {'Precision':<12} | {'Recall':<12} | {'F1-Score':<12} | {'ROC-AUC':<11}")
+    print("-" * 94)
     for model_name, metrics in results.items():
-        acc_str = f"{metrics['Accuracy'][0]:.3f}±{metrics['Accuracy'][1]:.2f}"
-        prec_str = f"{metrics['Precision'][0]:.3f}±{metrics['Precision'][1]:.2f}"
-        rec_str = f"{metrics['Recall'][0]:.3f}±{metrics['Recall'][1]:.2f}"
-        f1_str = f"{metrics['F1-Score'][0]:.3f}±{metrics['F1-Score'][1]:.2f}"
-        auc_str = f"{metrics['ROC-AUC'][0]:.3f}±{metrics['ROC-AUC'][1]:.2f}"
-        print(f"{model_name:<28} | {acc_str:<10} | {prec_str:<10} | {rec_str:<10} | {f1_str:<10} | {auc_str:<8}")
-    print("=" * 82)
+        acc_str = f"{metrics['Accuracy'][0]:.3f}±{metrics['Accuracy'][1]:.3f}"
+        prec_str = f"{metrics['Precision'][0]:.3f}±{metrics['Precision'][1]:.3f}"
+        rec_str = f"{metrics['Recall'][0]:.3f}±{metrics['Recall'][1]:.3f}"
+        f1_str = f"{metrics['F1-Score'][0]:.3f}±{metrics['F1-Score'][1]:.3f}"
+        auc_str = f"{metrics['ROC-AUC'][0]:.3f}±{metrics['ROC-AUC'][1]:.3f}"
+        print(f"{model_name:<28} | {acc_str:<12} | {prec_str:<12} | {rec_str:<12} | {f1_str:<12} | {auc_str:<11}")
+    print("=" * 94)
 
 
 def get_feature_importances(model, feature_names: List[str], top_n: int = 10) -> List[Tuple[str, float]]:
