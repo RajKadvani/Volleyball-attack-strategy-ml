@@ -131,7 +131,12 @@ Verified 5-fold `GroupKFold` results on `data/vren_dataset.csv` (*N* = 1,632 pos
 | **Stacking Classifier** | LR Meta-Learner ($\tau=0.50$) | 0.721 ± 0.027 | **0.746** | 0.595 | 0.661 | 0.782 |
 | **Calibrated Stacking** | Youden Cutoff ($\tau=0.448, J=0.440$, pooled OOF) | **0.725** | 0.718 | 0.660 | **0.688** | 0.778 |
 
-**Expected Results & Analytical Takeaway**: All models substantially outperform the `54.1%` majority-class baseline. Logistic Regression with domain interaction terms (`72.5%` accuracy, `0.688` F1, `0.783` AUC) and Youden-calibrated Stacking (`72.5%` accuracy, `0.688` F1) achieve the strongest observed performance on this dataset; no model significantly outperforms linear Logistic Regression within fold variance (`±1.8%–2.9%`), and deeper hyperparameter tuning slightly degraded XGBoost (`71.3% → 69.6%`) due to overfitting noise in small sample folds.
+**Analytical Takeaway**: All models substantially outperform the 54.1% majority-class baseline. Logistic Regression with interaction terms (`72.5%` accuracy, `0.688` F1, `0.783` AUC, default $\tau = 0.5$) is the most reliable result; no model significantly outperforms it within fold variance (`±1.8%–2.9%`), and tuning slightly degraded XGBoost (`71.3% → 69.6%`).
+
+**Known limitations of this evaluation:**
+- *Threshold bias*: Calibrated Stacking's $\tau = 0.448$ was selected on the same pooled out-of-fold predictions used to report its metrics, so its `72.5%` / `0.688` F1 is optimistically biased. Nested threshold selection is future work.
+- *Preprocessing*: `StandardScaler`/`OneHotEncoder` are fit on the full dataset before CV (`src/features.py`); this label-free leak has minimal effect but should be moved into a per-fold `Pipeline`.
+- *Hardware variance*: XGBoost and the ensembles containing it vary by roughly `±0.5%` across CPUs/thread counts despite fixed seeds (an independent rerun gave Calibrated Stacking `72.0%`, $\tau = 0.418$). Logistic Regression, Decision Tree, and Random Forest reproduce exactly.
 
 ---
 
@@ -212,7 +217,7 @@ jupyter notebook notebooks/02_baseline_models.ipynb
 ```
 
 ### 4. Run the Streamlit Interactive Tactical Simulator
-The Streamlit application is an illustrative tactical simulator based on patterns observed in the verified dataset and model analysis. It is not intended to represent a separately deployed production model.
+The Streamlit app is an illustrative simulator: its kill probabilities come from hand-set logistic weights chosen to reflect the patterns in the analysis. It does not load or run the trained models.
 ```bash
 streamlit run app.py
 ```
