@@ -187,7 +187,8 @@ def get_ensemble_models(random_state: int = 42) -> Dict[str, Any]:
 def train_and_evaluate_grouped_cv(models: Dict[str, Any], X: np.ndarray, y: np.ndarray, groups: np.ndarray, n_splits: int = 5):
     """
     Evaluate models using GroupKFold cross-validation grouped by match_id.
-    This guarantees that rally sequences from the same match are never split across train and test folds.
+    Note: when match_id is assigned sequentially in the synthetic benchmark (mod 15),
+    this partitions sequential groups rather than true independent match logs.
     
     Returns:
         results: Dict containing metrics per model (mean and std across folds)

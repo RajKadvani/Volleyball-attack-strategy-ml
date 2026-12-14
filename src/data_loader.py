@@ -93,9 +93,6 @@ def split_features_target(df, target_col: str = "attack_success", group_col: str
     y = df[target_col].values
     groups = df[group_col].values if group_col in df.columns else None
     
-    drop_cols = [target_col]
-    if "rally_id" in df.columns:
-        drop_cols.append("rally_id")
-        
+    drop_cols = [target_col, "rally_id", group_col, "team"]
     X = df.drop(columns=[c for c in drop_cols if c in df.columns])
     return X, y, groups

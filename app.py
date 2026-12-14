@@ -86,7 +86,7 @@ with col_input:
     with col_att2:
         attack_zone = st.selectbox(
             "Attack Court Zone",
-            options=["Zone_4 (Front Left)", "Zone_3 (Front Middle)", "Zone_2 (Front Right)", "Zone_6 (Back Middle / Pipe)", "Zone_1 (Back Right)", "Zone_5 (Back Left)"],
+            options=["Zone_4 (Front Left)", "Zone_3 (Front Middle)", "Zone_2 (Front Right)", "Zone_6 (Back Middle / Pipe)"],
             index=1
         )
         
@@ -97,9 +97,8 @@ with col_input:
     with col_def2:
         block_touch = st.checkbox("Block Deflection / Touch Occurred", value=False)
 
-# Predictive Model Scoring Function
-def estimate_attack_probability(p_rating, s_type, a_type, n_block, b_touch, r_round):
-    # Logit calculated from learned baseline model coefficients
+# Predictive Model Scoring Function (manual illustrative logit weights)
+def estimate_attack_probability(p_rating, s_type, s_zone, a_type, a_zone, n_block, b_touch, r_round):
     logit = 0.0
     logit += 0.55 * (p_rating - 2.0)
     logit -= 0.72 * (n_block - 1.5)
@@ -108,6 +107,13 @@ def estimate_attack_probability(p_rating, s_type, a_type, n_block, b_touch, r_ro
         logit += 0.85
     elif s_type == "High_Ball":
         logit -= 0.50
+        
+    if "Zone_3" in s_zone and s_type == "Quick":
+        logit += 0.10
+    if "Zone_6" in a_zone:
+        logit -= 0.08  # back-row pipe attacks face longer flight time
+    elif "Zone_2" in a_zone and s_type == "Slide":
+        logit += 0.08
         
     if a_type == "Hard_Spike" and n_block <= 1:
         logit += 0.65
@@ -127,7 +133,7 @@ def estimate_attack_probability(p_rating, s_type, a_type, n_block, b_touch, r_ro
     prob = 1.0 / (1.0 + np.exp(-logit))
     return float(np.clip(prob, 0.05, 0.95))
 
-win_prob = estimate_attack_probability(pass_rating, set_type, attack_type, num_blockers, block_touch, rally_round)
+win_prob = estimate_attack_probability(pass_rating, set_type, set_zone, attack_type, attack_zone, num_blockers, block_touch, rally_round)
 
 with col_output:
     st.subheader("🎯 Tactical Estimate Based on Verified Dataset Patterns")
@@ -195,7 +201,7 @@ with col_output:
     st.dataframe(perf_data, width="stretch")
 
 st.markdown("---")
-st.markdown("### 🔍 Discovered High-Precision Strategy Rules (Verified on VREN Dataset)")
+st.markdown("### 🔍 Discovered Strategy Rules on the Synthetic VREN-Schema Benchmark")
 
 rules_table = [
     {
@@ -230,4 +236,7 @@ rules_table = [
 
 st.table(rules_table)
 
-st.caption("Reference: Van Haaren et al., 'Analyzing Volleyball Match Data from the 2014 World Championships Using Machine Learning Techniques', ACM SIGKDD 2016. | haotianxia/VREN Dataset.")
+st.caption(
+    "Reference: Van Haaren et al., 'Analyzing Volleyball Match Data from the 2014 World Championships Using Machine Learning Techniques', "
+    "ACM SIGKDD 2016. The included dataset is a synthetic benchmark structured after the VREN schema."
+)
